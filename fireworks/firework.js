@@ -2157,8 +2157,6 @@ const soundManager = {
 	},
 
 	preload() {
-		const allFilePromises = [];
-
 		function checkStatus(response) {
 			if (response.status >= 200 && response.status < 300) {
 				return response;
@@ -2169,7 +2167,7 @@ const soundManager = {
 		}
 
 		const types = Object.keys(this.sources);
-		types.forEach(type => {
+		return Promise.all(types.map(async type => {
 			const source = this.sources[type];
 			const { fileNames } = source;
 			const filePromises = [];
@@ -2179,21 +2177,14 @@ const soundManager = {
 				const promise = fetch(fileURL)
 					.then(checkStatus)
 					.then(response => response.arrayBuffer())
-					.then(data => new Promise(resolve => {
-						this.ctx.decodeAudioData(data, resolve);
-					}));
+					.then(data => this.ctx.decodeAudioData(data));
 
 				filePromises.push(promise);
-				allFilePromises.push(promise);
 			});
 
-			Promise.all(filePromises)
-				.then(buffers => {
-					source.buffers = buffers;
-				});
-		});
-
-		return Promise.all(allFilePromises);
+			const results = await Promise.allSettled(filePromises);
+			source.buffers = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+		}));
 	},
 	
 	pauseAll() {
@@ -2252,6 +2243,7 @@ const soundManager = {
 		if (!source) {
 			throw new Error(`Sound of type "${type}" doesn't exist.`);
 		}
+		if (!source.buffers || !source.buffers.length) return;
 		
 		const initialVolume = source.volume;
 		const initialPlaybackRate = MyMath.random(
@@ -2294,15 +2286,8 @@ if (IS_HEADER) {
 	// Allow status to render, then preload assets and start app.
 	setLoadingStatus('Lighting Fuses');
 	setTimeout(() => {
-		soundManager.preload()
-		.then(
-			init,
-			reason => {
-				// Codepen preview doesn't like to load the audio, so just init to fix the preview for now.
-				init();
-				// setLoadingStatus('Error Loading Audio');
-				return Promise.reject(reason);
-			}
-		);
+		// Optional sound effects must never delay the visual countdown handoff.
+		init();
+		soundManager.preload().catch(() => {});
 	}, 0);
 }
