@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { countdownAt, nextNewYear } from './countdown'
 import './App.css'
-
-const getNextYearTarget = () => {
-  const now = new Date()
-  const year = now.getFullYear() + 1
-  return new Date(`${year}-01-01T00:00:00`).getTime()
-}
-// const getNextYearTarget = () => Date.now() + 5000
-
-const getTargetYear = (targetTime: number) => new Date(targetTime).getFullYear()
 
 function App() {
   const forceFireworks =
     new URLSearchParams(window.location.search).get('fireworks') === '1'
-  const [targetTime] = useState(() => getNextYearTarget())
+  const [targetTime] = useState(() => nextNewYear(new Date()))
   const [mode, setMode] = useState<'countdown' | 'fireworks'>(() =>
     forceFireworks || Date.now() >= targetTime ? 'fireworks' : 'countdown',
   )
@@ -44,72 +36,53 @@ type CountdownProps = {
   onComplete: () => void
 }
 
+class Snowflake {
+  x = 0
+  y = 0
+  vx = 0
+  vy = 0
+  radius = 0
+  alpha = 0
+
+  reset(width: number, height: number) {
+    this.x = Math.random() * width
+    this.y = -Math.random() * height
+    this.vx = -3 + Math.random() * 6
+    this.vy = 2 + Math.random() * 3
+    this.radius = 1 + Math.random() * 3
+    this.alpha = 0.1 + Math.random() * 0.8
+  }
+}
+
 function CountdownView({ targetTime, onComplete }: CountdownProps) {
-  const targetYear = getTargetYear(targetTime)
-  const [title, setTitle] = useState('秃子喵提醒你，距离新年还有')
-  const [values, setValues] = useState({
-    day: '--',
-    hour: '--',
-    minute: '--',
-    second: '--',
-  })
-  const [bgIndex, setBgIndex] = useState(1)
+  const targetYear = new Date(targetTime).getFullYear()
+  const [tick, setTick] = useState(() => countdownAt(targetTime, Date.now()))
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const completedRef = useRef(false)
 
   useEffect(() => {
-    const updateCountdown = () => {
-      const now = Date.now()
-      const gap = targetTime - now
-
-      if (gap <= 0) {
-        if (!completedRef.current) {
-          completedRef.current = true
-          setTitle('Happy New Year')
-          setValues({
-            day: '新',
-            hour: '年',
-            minute: '快',
-            second: '乐',
-          })
-          window.setTimeout(onComplete, 800)
-        }
-        return
+    let timer: number
+    const update = () => {
+      window.clearTimeout(timer)
+      const next = countdownAt(targetTime, Date.now())
+      setTick(next)
+      if (next.finished) {
+        document.removeEventListener('visibilitychange', update)
+        timer = window.setTimeout(onComplete, 800)
+      } else {
+        timer = window.setTimeout(update, next.delay)
       }
-
-      const second = 1000
-      const minute = second * 60
-      const hour = minute * 60
-      const day = hour * 24
-
-      const d = Math.floor(gap / day)
-      const h = Math.floor((gap % day) / hour)
-      const m = Math.floor((gap % hour) / minute)
-      const s = Math.floor((gap % minute) / second)
-
-      setValues({
-        day: String(d),
-        hour: String(h),
-        minute: String(m),
-        second: String(s),
-      })
     }
-
-    updateCountdown()
-    const timer = window.setInterval(updateCountdown, 1000)
-    return () => window.clearInterval(timer)
-  }, [onComplete, targetTime])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setBgIndex((prev) => (prev >= 4 ? 1 : prev + 1))
-    }, 2000)
-    return () => window.clearInterval(timer)
-  }, [])
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [targetTime, onComplete])
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) {
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return
     }
     const ctx = canvas.getContext('2d')
@@ -122,29 +95,12 @@ function CountdownView({ targetTime, onComplete }: CountdownProps) {
     let animationId = 0
     let flakes: Snowflake[] = []
 
-    class Snowflake {
-      x = 0
-      y = 0
-      vx = 0
-      vy = 0
-      radius = 0
-      alpha = 0
-
-      reset() {
-        this.x = Math.random() * width
-        this.y = -Math.random() * height
-        this.vx = -3 + Math.random() * 6
-        this.vy = 2 + Math.random() * 3
-        this.radius = 1 + Math.random() * 3
-        this.alpha = 0.1 + Math.random() * 0.8
-      }
-    }
-
     const createFlakes = () => {
       const count = Math.max(60, Math.floor(width / 4))
       flakes = Array.from({ length: count }, () => {
         const flake = new Snowflake()
-        flake.reset()
+        flake.reset(width, height)
+        flake.y = Math.random() * height
         return flake
       })
     }
@@ -163,7 +119,7 @@ function CountdownView({ targetTime, onComplete }: CountdownProps) {
         flake.x += flake.vx
         flake.y += flake.vy
         if (flake.y - flake.radius > height) {
-          flake.reset()
+          flake.reset(width, height)
           flake.y = -flake.radius
         }
         ctx.save()
@@ -188,21 +144,27 @@ function CountdownView({ targetTime, onComplete }: CountdownProps) {
   }, [])
 
   return (
-    <div
-      className="countdown-root"
-      style={{ backgroundImage: `url(/tu${bgIndex}.png)` }}
-    >
-      <canvas className="snow-canvas" ref={canvasRef} />
+    <div className="countdown-root">
+      <canvas className="snow-canvas" ref={canvasRef} aria-hidden="true" />
       <div className="container">
         <h2>
-          <span>{title}</span>
+          <span>{tick.finished ? 'Happy New Year' : '秃子喵提醒你，距离新年还有'}</span>
           {targetYear}
         </h2>
-        <div className="countdown">
-          <div>{values.day}</div>
-          <div>{values.hour}</div>
-          <div>{values.minute}</div>
-          <div>{values.second}</div>
+        <div
+          className="countdown"
+          data-finished={tick.finished}
+          role="timer"
+          aria-label={
+            tick.finished
+              ? '新年快乐'
+              : `${tick.day}天${tick.hour}时${tick.minute}分${tick.second}秒`
+          }
+        >
+          <div>{tick.finished ? '新' : tick.day}</div>
+          <div>{tick.finished ? '年' : tick.hour}</div>
+          <div>{tick.finished ? '快' : tick.minute}</div>
+          <div>{tick.finished ? '乐' : tick.second}</div>
         </div>
       </div>
     </div>
@@ -211,6 +173,7 @@ function CountdownView({ targetTime, onComplete }: CountdownProps) {
 
 function FireworksView() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [scriptFailed, setScriptFailed] = useState(false)
 
   useEffect(() => {
     const win = window as typeof window & { __fireworksScriptsLoaded?: boolean }
@@ -238,13 +201,12 @@ function FireworksView() {
       })
 
     const loadAll = async () => {
-      await loadScript('/fireworks/fscreen@1.0.1.js')
-      await loadScript('/fireworks/Stage@0.1.4.js')
-      await loadScript('/fireworks/MyMath.js')
-      await loadScript('/fireworks/firework.js')
+      for (const name of ['fscreen@1.0.1', 'Stage@0.1.4', 'MyMath', 'firework']) {
+        await loadScript(`${import.meta.env.BASE_URL}fireworks/${name}.js`)
+      }
     }
 
-    loadAll()
+    void loadAll().catch(() => setScriptFailed(true))
   }, [])
 
   useEffect(() => {
@@ -253,25 +215,37 @@ function FireworksView() {
       return
     }
     audio.volume = 0.5
-    const timer = window.setInterval(() => {
-      if (audio.paused) {
-        audio.play().catch(() => {})
-      } else {
-        window.clearInterval(timer)
-      }
-    }, 200)
-    return () => window.clearInterval(timer)
+    // If autoplay is blocked, wait for a gesture instead of polling forever.
+    const play = () => {
+      if (audio.paused) void audio.play().catch(() => {})
+    }
+    play()
+    document.addEventListener('pointerdown', play, { once: true })
+    document.addEventListener('keydown', play, { once: true })
+    return () => {
+      document.removeEventListener('pointerdown', play)
+      document.removeEventListener('keydown', play)
+    }
   }, [])
 
   return (
     <div className="firework-root">
       <audio ref={audioRef} loop playsInline>
-        <source src="/2923451160.mp3" />
+        <source src={`${import.meta.env.BASE_URL}2923451160.mp3`} />
       </audio>
       <div className="container">
         <div className="loading-init">
-          <div className="loading-init__header">Loading</div>
-          <div className="loading-init__status">Assembling Shells</div>
+          {scriptFailed ? (
+            <div role="alert">
+              烟花加载失败，请检查网络后
+              <a href="?fireworks=1">重新加载烟花</a>
+            </div>
+          ) : (
+            <>
+              <div className="loading-init__header">Loading</div>
+              <div className="loading-init__status">Assembling Shells</div>
+            </>
+          )}
         </div>
         <div className="stage-container remove">
           <div className="canvas-container">

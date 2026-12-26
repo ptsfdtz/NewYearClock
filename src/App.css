@@ -7,10 +7,9 @@
 .mode-countdown .countdown-root {
   position: fixed;
   inset: 0;
-  background-color: rgb(129, 155, 190);
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
+  background:
+    radial-gradient(ellipse at 50% 110%, #cf7d72 0, transparent 52%),
+    linear-gradient(168deg, #0b1d3c 5%, #244770 54%, #6697bd);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -28,11 +27,8 @@
 }
 
 .mode-countdown .container {
-  position: absolute;
-  top: 80px;
-  left: 100px;
-  right: 100px;
-  bottom: 80px;
+  width: min(94%, 720px);
+  padding-bottom: 30px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -42,34 +38,42 @@
 
 .mode-countdown .container h2 {
   text-align: center;
-  font-size: 10em;
-  line-height: 0.7em;
+  font-size: clamp(64px, min(20vw, 26vh), 160px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
   color: #ffffff;
-  margin-top: -80px;
+  text-shadow: 0 4px 32px #01112638;
 }
 
 .mode-countdown .container h2 span {
   display: block;
   font-weight: 300;
-  letter-spacing: 6px;
-  font-size: 0.2em;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  margin-bottom: 0.65em;
+  font-size: clamp(14px, min(4.2vw, 5vh), 26px);
 }
 
 .mode-countdown .countdown {
   display: flex;
-  margin-top: 50px;
+  width: min(100%, 520px);
+  justify-content: center;
+  gap: clamp(6px, 3vw, 26px);
+  margin-top: clamp(12px, 5vh, 50px);
 }
 
 .mode-countdown .countdown div {
   position: relative;
-  width: 100px;
-  height: 100px;
-  line-height: 100px;
+  width: min(20vw, 19vh, 100px);
+  height: min(20vw, 19vh, 100px);
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
   text-align: center;
-  background: #333333;
+  background: #0a1933c9;
+  box-shadow: 0 20px 40px #06112d35;
   color: #ffffff;
-  margin: 0 15px;
-  font-size: 3em;
+  font-size: clamp(18px, min(6vw, 6.5vh), 40px);
   font-weight: 500;
   border-radius: 10px 10px 0 0;
 }
@@ -80,11 +84,11 @@
   bottom: -30px;
   left: 0;
   width: 100%;
-  height: 35px;
-  background: #b00000;
+  height: 30px;
+  background: #ae293c;
   color: #ffffff;
-  font-size: 0.35em;
-  line-height: 35px;
+  font-size: clamp(13px, 2vw, 16px);
+  line-height: 30px;
   font-weight: 300;
   border-radius: 0 0 10px 10px;
 }
@@ -105,63 +109,12 @@
   content: '秒';
 }
 
-.mode-countdown ::-webkit-scrollbar {
-  display: none;
+.mode-countdown .countdown[data-finished="true"] div {
+  border-radius: 10px;
 }
 
-@media screen and (max-width: 1025px) {
-  .mode-countdown .countdown-root {
-    background-attachment: scroll;
-  }
-
-  .mode-countdown .container {
-    margin: 0;
-    color: #ffffff;
-    line-height: normal;
-    position: absolute;
-    align-items: center;
-    left: 5%;
-    right: 5%;
-    top: 12%;
-    bottom: auto;
-  }
-
-  .mode-countdown .container h2 {
-    font-size: 6em;
-    text-align: center;
-    margin: 10% 0;
-    color: #ffffff;
-  }
-
-  .mode-countdown .container h2 span {
-    color: #ffffff;
-    display: block;
-    text-align: center;
-    font-size: 0.3em;
-    font-weight: 300;
-    letter-spacing: 2px;
-  }
-
-  .mode-countdown .countdown {
-    display: flex;
-    justify-content: space-around;
-    margin: 0;
-    width: 100%;
-  }
-
-  .mode-countdown .countdown div {
-    width: 20%;
-    height: 13vw;
-    margin: 0 10px;
-    line-height: 13vw;
-    font-size: 2em;
-  }
-
-  .mode-countdown .countdown div::before {
-    height: 30px;
-    line-height: 35px;
-    font-size: 0.4em;
-  }
+.mode-countdown .countdown[data-finished="true"] div::before {
+  display: none;
 }
 
 .mode-fireworks * {
@@ -204,6 +157,10 @@
   align-self: center;
   text-align: center;
   text-transform: uppercase;
+}
+
+.mode-fireworks .loading-init a {
+  color: #fff;
 }
 
 .mode-fireworks .loading-init__header {
